@@ -81,11 +81,15 @@ headphones, keep them.
 ## How it works
 
 **Hearing.** The voice goes to SuperCollider's `Pitch` (an
-autocorrelation pitch tracker, 70 Hz to 2.4 kHz, a median over three) and
-an amplitude follower; a hundred times a second the engine sends the
+autocorrelation pitch tracker, 70 Hz to 2.4 kHz, a median over three)
+and an amplitude follower; a hundred times a second the engine sends the
 pitch, whether one was found, and the level, stamped on the server's
 clock, which the script lines up with its own. Nothing else of the voice
-leaves the engine, and only during a take (or for the tuner).
+leaves the engine, and only during a take (or for the tuner). A quiet
+microphone (a phone's has no gain control of its own) is heard as a loud
+one: what the tracker hears is lifted from the room's own floor, by 30
+dB at most, so that a voice is pitched once it stands about 8 dB out of
+the room, however quiet the microphone.
 
 **The notes.** A note starts where the level rises again after a dip or
 the pitch moves and stays somewhere else (a breath between two notes of
@@ -150,6 +154,10 @@ In the browser build of norns, with the real engine:
   0.112, peaks at most 0.72; a take with the demo singer and the clicks
   about 0.07.
 - **CPU**: 2.7 to 3.0 % on average with an orchestra, 5.2 % at most.
+- **A quiet microphone**: a synthetic voice (19 note starts) at -40, -50
+  and -55 dBFS in a -65 dBFS room gave the same 17 notes each time
+  (without the lift: 17 at -40, nothing at -50); at -20 dBFS in a -45
+  dBFS room 17, as without; the room alone, nothing.
 
 Not yet tried: a real voice into a microphone, a MIDI keyboard, a grid.
 

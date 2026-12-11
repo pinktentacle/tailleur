@@ -215,7 +215,8 @@ local function rec_idle(r, now)
       screen.fill()
       text(64, 42, r.live.name, 12, "c")
     else
-      local m = util.clamp(r.level * 300, 0, 60)
+      -- full at 40 dB out of the room
+      local m = util.clamp(r.over and (r.over * 1.5) or (r.level * 300), 0, 60)
       screen.level(6)
       screen.rect(34, 36, m, 2)
       screen.fill()

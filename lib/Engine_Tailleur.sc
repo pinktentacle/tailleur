@@ -6,8 +6,19 @@
 // a whistle) and to an amplitude follower. While the script asks for it
 // (listen 1) the ear sends a frame about a hundred times a second: the
 // time on the server's clock (Sweep), the frequency, whether a pitch was
-// found, the level. Fifteen times a second it sends the level alone, by
-// which the script lines the server's clock up with its own.
+// found, the level, the room's floor. Fifteen times a second it sends the
+// level alone (and the floor), by which the script lines the server's
+// clock up with its own.
+//
+// A QUIET MICROPHONE. A phone's microphone in a browser has no gain
+// control of its own: a voice can come in under Pitch's own threshold
+// (-40 dBFS). The ear follows the room's floor (the level's low) and lifts
+// what Pitch hears of the microphone until that floor is at -48 dBFS, by
+// 30 dB at most: a voice is then pitched once it stands about 8 dB out of
+// the room. The script counts a frame as voice only where its level stands
+// out of the floor sent with it: lifted, the room's own noise would
+// otherwise be heard as notes. The level sent is the voice as it arrives
+// (after the mic gain), not lifted; the demo singer is never lifted.
 //
 // THE DEMO SINGER. A voice made of formants (Formant.ar, the FOF way: a
 // burst of the formant's frequency at each period of the voice): "la" (the
@@ -53,8 +64,9 @@
 //   space(x), level(x)
 //
 //   to the script (OSC, port 10111):
-//   /tailleur/pitch t freq hasfreq amp     (while listening)
-//   /tailleur/lv t amp
+//   /tailleur/pitch t freq hasfreq amp room   (while listening; room: the
+//                                  room's floor, on the scale of amp)
+//   /tailleur/lv t amp room
 
 Engine_Tailleur : CroneEngine {
 	var grpS, grpI, ear, master, bus, sendBus, demoBus, lua, osc, instDefs, demoLevel = 0.6;
@@ -79,16 +91,33 @@ Engine_Tailleur : CroneEngine {
 		^[
 			// ------------------------------------------------------------ the ear
 			SynthDef(\tailleur_ear, {
-				var mic = SoundIn.ar(0) * \micgain.kr(1).lag(0.1) * \mic.kr(0).lag(0.05);
-				var in = HPF.ar(mic + In.ar(\demo.ir(0)), 60);
+				var mic = HPF.ar(SoundIn.ar(0) * \micgain.kr(1).lag(0.1) * \mic.kr(0).lag(0.05), 60);
+				var demo = HPF.ar(In.ar(\demo.ir(0)), 60);
 				// (Amplitude.kr on an audio input runs its times 64 times too fast)
-				var amp = A2K.kr(Amplitude.ar(in, 0.005, 0.06));
+				var amp = A2K.kr(Amplitude.ar(mic + demo, 0.005, 0.06));
+				// the room's floor: the level's low. It falls at once; it rises 6
+				// dB a second, 0.3 while a pitch is heard (a held note, a hum
+				// without a breath, must not lift the floor up to itself); for
+				// half a second after the microphone opens it follows the level,
+				// so the room is known before the first note. (The pitch heard
+				// comes back from the block before.)
+				var heard = LocalIn.kr(1);
+				var rise = (6 - (5.7 * heard)) + ((Sweep.kr(\mic.kr(0), 1) < 0.5) * 200);
+				var room = Slew.kr(Lag.kr(amp, 0.1).max(1e-5).ampdb, rise, 400).dbamp;
+				// what Pitch hears of the microphone is lifted until that floor is
+				// at -48 dBFS, by 30 dB at most and never down: a voice is pitched
+				// once it stands about 8 dB out of the room (Pitch's own threshold
+				// is -40 dBFS), however quiet the microphone. The demo singer is
+				// not lifted.
+				var lift = (0.004 / room).clip(1, 31.6).lag(0.5);
+				var in = (mic * lift) + demo;
 				// (32 bins an octave: with 16 the search can stop a semitone off on
 				// low voices with strong second harmonics -- measured on the hum)
 				var p = Pitch.kr(in, 220, 70, 2400, 100, 32, 3, 0.01, 0.5, 1, 0);
 				var now = Sweep.kr(0, 1);
-				SendReply.kr(Impulse.kr(100) * \on.kr(0), '/tailleur/pitch', [now, p[0], p[1], amp]);
-				SendReply.kr(Impulse.kr(15), '/tailleur/lv', [now, amp]);
+				LocalOut.kr(p[1]);
+				SendReply.kr(Impulse.kr(100) * \on.kr(0), '/tailleur/pitch', [now, p[0], p[1], amp, room]);
+				SendReply.kr(Impulse.kr(15), '/tailleur/lv', [now, amp, room]);
 			}),
 
 			// ---------------------------------------------------- the demo singer

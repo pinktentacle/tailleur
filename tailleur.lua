@@ -78,7 +78,7 @@ local lit = {}             -- lit[part] = when it last sounded
 local tune_i = 0
 
 local sync = { buf = {}, i = 0, off = nil }
-local level, live = 0, nil
+local level, room, live = 0, 0, nil
 local sent_listen, sent_mic = nil, nil
 
 local function say(s, dur)
@@ -155,7 +155,7 @@ local function srv_to_lua(t)
   return util.time() - 0.03
 end
 
-local function on_lv(t, a)
+local function on_lv(t, a, r)
   local o = util.time() - t
   sync.i = sync.i % 40 + 1
   sync.buf[sync.i] = o
@@ -164,6 +164,17 @@ local function on_lv(t, a)
   if sync.off and o < sync.off - 1 then sync.buf = { o }; sync.i = 1; m = o end
   sync.off = m
   level = a or 0
+  room = r or 0
+end
+
+-- the voice from a microphone: a level that stands 6 dB out of the room's
+-- floor (the engine follows it and sends it with each frame), and not
+-- under -74 dBFS, where the ear cannot lift a voice to Pitch's threshold.
+-- A fixed level would leave a phone's microphone (no gain control of its
+-- own) unheard, or hear a studio's room.
+local ROOM_K, MIC_FLOOR = 2, 0.0002
+local function stands(amp, rm)
+  return amp >= math.max(MIC_FLOOR, ROOM_K * (rm or 0))
 end
 
 -- the trace: each column of the record page keeps the pitches heard there
@@ -196,21 +207,24 @@ local function trace_add(tk, t, m, amp)
 end
 
 local function on_pitch(a)
-  local t, f, has, amp = a[1], a[2], a[3], a[4]
+  local t, f, has, amp, rm = a[1], a[2], a[3], a[4], a[5] or 0
   if not (t and f and has and amp) then return end
   local tl = srv_to_lua(t)
-  live = { f = f, has = has, amp = amp, at = util.time() }
+  -- (the tuner, from a microphone, names only a voice that stands out)
+  live = { f = f, has = (input() ~= "mic" or stands(amp, rm)) and has or 0, amp = amp, at = util.time() }
   local tk = take
   if tk and tk.input ~= "midi" and tl >= tk.T0 - 0.5 * tk.bd and tl <= tk.T_end + 0.2 then
-    local fr = { t = tl - tk.T0, f = f, has = has, amp = amp }
+    local fr = { t = tl - tk.T0, f = f, has = has, amp = amp, room = rm }
     tk.frames[#tk.frames + 1] = fr
-    if has > 0.5 and f > 60 and amp > 0.004 then trace_add(tk, fr.t, X.to_midi(f), amp) end
+    local loud = amp > 0.004
+    if tk.input == "mic" then loud = stands(amp, rm) end
+    if has > 0.5 and f > 60 and loud then trace_add(tk, fr.t, X.to_midi(f), amp) end
   end
 end
 
 local function osc_in(path, args)
   if path == "/tailleur/pitch" then on_pitch(args)
-  elseif path == "/tailleur/lv" then on_lv(args[1], args[2]) end
+  elseif path == "/tailleur/lv" then on_lv(args[1], args[2], args[3]) end
 end
 
 -- ------------------------------------------------------------------------
@@ -417,14 +431,25 @@ local function analyse(tk, quiet)
     -- the network may swap two frames
     table.sort(tk.frames, function(a, b) return a.t < b.t end)
     yield()
-    raw = X.segment(tk.frames, { yield = yield })
+    if tk.input == "mic" then
+      raw = X.segment(tk.frames, { yield = yield, floor = MIC_FLOOR, room = ROOM_K })
+    else
+      raw = X.segment(tk.frames, { yield = yield })
+    end
     yield()
     tuning = X.tuning(raw)
     for _, nt in ipairs(raw) do nt.pitch = nt.pitch - tuning / 100 end
   end
   if #raw < 2 then
     analysing = false
-    say((tk.input == "mic" and level < 0.002) and "heard nothing: is the mic on?" or "too few notes heard", 2.5)
+    -- nothing pitched stood out of the room: the microphone heard no voice
+    local heard = 0
+    if tk.input == "mic" then
+      for _, fr in ipairs(tk.frames) do
+        if fr.has > 0.5 and stands(fr.amp, fr.room) then heard = heard + 1 end
+      end
+    end
+    say((tk.input == "mic" and heard < 5) and "heard nothing: is the mic on?" or "too few notes heard", 2.5)
     update_ear()
     return
   end
@@ -800,6 +825,9 @@ local function record_view(now)
     input = input(), label = INPUT_LABEL[input()], bpm = bpm(), bpb = meter(), bars = nbars(),
     level = level, state = "idle",
   }
+  -- the microphone's meter: how far the level stands out of the room (dB),
+  -- which is what the ear goes by, whatever the microphone's own gain
+  if room > 0 and level > 0 then r.over = 20 * math.log(level / room, 10) end
   local tk = take
   if tk then
     r.bpb, r.bars = tk.bpb, tk.bars

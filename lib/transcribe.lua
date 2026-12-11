@@ -43,7 +43,10 @@ local function med3(a, b, c)
 end
 
 -- ------------------------------------------------------------------------
--- notes from frames: { t, f, has, amp }, about a hundred a second
+-- notes from frames: { t, f, has, amp, room }, about a hundred a second;
+-- o: { floor (the lowest level that is voice), gate (of the take's loud
+-- level), room (from a microphone: by how much a frame's level must stand
+-- out of the room's floor sent with it, as a ratio), yield }
 
 function X.segment(frames, o)
   o = o or {}
@@ -57,10 +60,15 @@ function X.segment(frames, o)
   table.sort(amps)
   local p90 = amps[math.max(1, math.floor(n * 0.9))] or 0
   local gate = math.max(o.floor or 0.003, (o.gate or 0.12) * p90)
+  -- a quiet microphone's voice is under any fixed level, and its room's
+  -- noise is under none: from a microphone a frame is voice where it stands
+  -- out of the room
+  local rk = o.room
   local v, m = {}, {}
   for i = 1, n do
     local fr = frames[i]
-    v[i] = (fr.has or 0) > 0.5 and (fr.amp or 0) >= gate and (fr.f or 0) >= 65 and fr.f <= 2700
+    v[i] = (fr.has or 0) > 0.5 and (fr.amp or 0) >= gate and (not rk or (fr.amp or 0) >= rk * (fr.room or 0))
+      and (fr.f or 0) >= 65 and fr.f <= 2700
     m[i] = v[i] and to_midi(fr.f) or 0
   end
   -- octave slips: a frame an octave away from its neighbours' median is put back
