@@ -70,7 +70,10 @@ instrument of the tune, K1 + E3 tempo, K1 + K3 keep the song.
 **The grid**: the shown four bars of the tune, a column a beat, high
 notes on top (a press puts the chord cursor there); on the bottom row,
 the five styles (1-5), the ensemble (7-10), record (12), play (13), the
-pages (15, 16).
+pages (15, 16). A grid of 64 shows two bars, then the styles (1-5) and the
+pages (7, 8) on row 7, the ensemble (1-4), record (6) and play (8) on row 8.
+A grid of 256 shows eight bars, four on the upper half and four on the
+lower one.
 
 **Singing for the tailor.** Sing on a syllable with a clear start ("la",
 "da", "doo"), or whistle, or hum ("mm" works, softer); hold the long

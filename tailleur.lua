@@ -27,6 +27,7 @@
 -- grid: the tune; bottom row:
 --   styles, ensemble, record,
 --   play, pages
+--   (64 and 256: see README)
 
 engine.name = "Tailleur"
 
@@ -47,6 +48,11 @@ local function skip_splash()
 end
 
 local g = grid.connect()
+-- the grid's keys across and down: 8 x 8, 16 x 8 or 16 x 16
+local function grid_size()
+  local c, r = g.cols or 0, g.rows or 0
+  return c > 0 and math.min(c, 16) or 16, r > 0 and math.min(r, 16) or 8
+end
 local m_in
 
 local DATA = _path.data .. "tailleur/"
@@ -956,78 +962,114 @@ function redraw()
 end
 
 -- ------------------------------------------------------------------------
--- the grid
+-- the grid: the tune, a column a beat, high notes on top; then the styles,
+-- the ensemble, record, play, the pages. Two bars on 64 keys, four on 128,
+-- two lines of four on 256.
+
+-- by the number of keys: the bars a line, the lines (their last rows), the
+-- rows a line has, where the rest is
+local LAYOUT = {
+  [64] = { bars = 2, lines = { 6 }, high = 6, style = { 1, 7 }, back = { 7, 7 }, on = { 8, 7 },
+    level = { 1, 8 }, rec = { 6, 8 }, play = { 8, 8 } },
+  [128] = { bars = 4, lines = { 7 }, high = 7, style = { 1, 8 }, level = { 7, 8 },
+    rec = { 12, 8 }, play = { 13, 8 }, back = { 15, 8 }, on = { 16, 8 } },
+  [256] = { bars = 4, lines = { 7, 15 }, high = 7, style = { 1, 16 }, level = { 7, 16 },
+    rec = { 12, 16 }, play = { 13, 16 }, back = { 15, 16 }, on = { 16, 16 } },
+}
+
+local function grid_layout()
+  local cols, rows = grid_size()
+  return LAYOUT[cols < 16 and 64 or (rows > 8 and 256 or 128)]
+end
+
+-- the first bar shown (from 0), around a moment of the tune
+local function grid_bar(L, tick)
+  local n = L.bars * #L.lines
+  return util.clamp(tick // (n * song.bpb * 4), 0, math.max(0, (song.bars - 1) // n)) * n
+end
 
 local function grid_redraw()
   if not g then return end
   g:all(0)
   local now = util.time()
+  local cols, rows = grid_size()
   if splashing() then
-    Splash.grid(g, now - splash_t0)
+    Splash.grid(g, now - splash_t0, cols, rows)
     g:refresh()
     return
   end
-  -- the tune: a column a beat of the shown four bars, high notes on top
+  local L = grid_layout()
+  -- the tune
   if song then
     local tpbar = song.bpb * 4
     local tick = play_tick()
-    local w = tick and window_of_tick(tick) or window_of_tick((ccur - 1) * st)
-    w = util.clamp(w, 0, math.max(0, song.bars // 4 - 1))
-    local t0 = w * 4 * tpbar
+    local bar0 = grid_bar(L, tick or (ccur - 1) * st)
     local lo, hi = 999, -999
     for _, nt in ipairs(song.notes) do lo = math.min(lo, nt.note); hi = math.max(hi, nt.note) end
     local span = math.max(1, hi - lo)
-    local cols = math.min(16, 4 * song.bpb)
-    for _, nt in ipairs(song.notes) do
-      local c0 = math.floor((nt.tick - t0) / 4) + 1
-      local c1 = math.floor((nt.tick + nt.len - 1 - t0) / 4) + 1
-      local y = 7 - math.floor((nt.note - lo) / span * 6 + 0.5)
-      for c = math.max(1, c0), math.min(cols, c1) do
-        local l = (c == c0) and 10 or 4
-        if tick and tick >= nt.tick and tick < nt.tick + nt.len then l = 15 end
-        g:led(c, util.clamp(y, 1, 7), l)
+    local n = math.min(cols, L.bars * song.bpb)
+    for i, y1 in ipairs(L.lines) do
+      local t0 = (bar0 + (i - 1) * L.bars) * tpbar
+      local y0 = y1 - L.high + 1
+      for _, nt in ipairs(song.notes) do
+        local c0 = math.floor((nt.tick - t0) / 4) + 1
+        local c1 = math.floor((nt.tick + nt.len - 1 - t0) / 4) + 1
+        local y = y1 - math.floor((nt.note - lo) / span * (L.high - 1) + 0.5)
+        for c = math.max(1, c0), math.min(n, c1) do
+          local l = (c == c0) and 10 or 4
+          if tick and tick >= nt.tick and tick < nt.tick + nt.len then l = 15 end
+          g:led(c, util.clamp(y, y0, y1), l)
+        end
       end
-    end
-    if tick then
-      local c = math.floor((tick - t0) / 4) + 1
-      if c >= 1 and c <= cols then
-        for y = 1, 7 do if (y + c) % 3 == 0 then g:led(c, y, 2) end end
+      if tick then
+        local c = math.floor((tick - t0) / 4) + 1
+        if c >= 1 and c <= n then
+          for y = y0, y1 do if (y - y0 + 1 + c) % 3 == 0 then g:led(c, y, 2) end end
+        end
       end
     end
   end
-  -- the bottom row
+  -- the rest
+  local function led(k, dx, l) g:led(L[k][1] + dx, L[k][2], l) end
   local si, lvl = params:get("style"), params:get("level")
-  for x = 1, 5 do g:led(x, 8, (x == si) and 12 or 3) end
-  for x = 7, 10 do g:led(x, 8, (x - 6 <= lvl) and 10 or 2) end
+  for x = 1, 5 do led("style", x - 1, (x == si) and 12 or 3) end
+  for x = 1, 4 do led("level", x - 1, (x <= lvl) and 10 or 2) end
   local blink = math.floor(now * 4) % 2 == 0
-  g:led(12, 8, take and (blink and 15 or 6) or 5)
-  g:led(13, 8, play and 12 or (song and 5 or 1))
-  g:led(15, 8, (page > 1) and 4 or 1)
-  g:led(16, 8, (page < 3) and 4 or 1)
+  led("rec", 0, take and (blink and 15 or 6) or 5)
+  led("play", 0, play and 12 or (song and 5 or 1))
+  led("back", 0, (page > 1) and 4 or 1)
+  led("on", 0, (page < 3) and 4 or 1)
   g:refresh()
 end
 
 local function grid_key(x, y, z)
   if z == 1 and skip_splash() then return end
   if z ~= 1 then return end
-  if y == 8 then
-    if x <= 5 then params:set("style", x)
-    elseif x >= 7 and x <= 10 then params:set("level", x - 6)
-    elseif x == 12 then if take then cancel_take() else start_take() end
-    elseif x == 13 then if play then stop_play() elseif song then start_play() end
-    elseif x == 15 then page = math.max(1, page - 1); update_ear()
-    elseif x == 16 then page = math.min(3, page + 1); update_ear() end
-    return
+  local L = grid_layout()
+  -- the nth key of a group of n
+  local function nth(k, n)
+    local i = x - L[k][1] + 1
+    if y == L[k][2] and i >= 1 and i <= (n or 1) then return i end
   end
-  -- a column of the tune: the chord cursor goes there
-  if song then
-    local tpbar = song.bpb * 4
-    local w = util.clamp(window_of_tick((ccur - 1) * st), 0, math.max(0, song.bars // 4 - 1))
-    local t = w * 4 * tpbar + (x - 1) * 4
-    if t < song.bars * tpbar then
-      ccur = util.clamp(math.floor(t / st) + 1, 1, #chords)
-      if page == 1 then page = 2; update_ear() end
-      audition_chord(ccur)
+  if nth("style", 5) then params:set("style", nth("style", 5))
+  elseif nth("level", 4) then params:set("level", nth("level", 4))
+  elseif nth("rec") then if take then cancel_take() else start_take() end
+  elseif nth("play") then if play then stop_play() elseif song then start_play() end
+  elseif nth("back") then page = math.max(1, page - 1); update_ear()
+  elseif nth("on") then page = math.min(3, page + 1); update_ear()
+  elseif song then
+    -- a column of the tune: the chord cursor goes there
+    for i, y1 in ipairs(L.lines) do
+      if y <= y1 and y > y1 - L.high then
+        local tpbar = song.bpb * 4
+        local t = (grid_bar(L, (ccur - 1) * st) + (i - 1) * L.bars) * tpbar + (x - 1) * 4
+        if t < song.bars * tpbar then
+          ccur = util.clamp(math.floor(t / st) + 1, 1, #chords)
+          if page == 1 then page = 2; update_ear() end
+          audition_chord(ccur)
+        end
+        return
+      end
     end
   end
 end

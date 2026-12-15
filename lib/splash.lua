@@ -196,20 +196,22 @@ end
 
 -- the grid: the hum across the columns, the tape on the bottom row, a
 -- running stitch
-function S.grid(g, t)
-  for x = 1, 16 do
+function S.grid(g, t, cols, rows)
+  for kx = 1, cols do
+    -- on sixteen columns, whatever the grid's size
+    local x = (kx - 0.5) * 16 / cols + 0.5
     local b = (x - 1) * BEATS / 16
     local step = 0
     for _, n in ipairs(NOTES) do if b >= n[1] and b < n[1] + n[2] then step = n[3] end end
     local at = PEN0 + (PEN1 - PEN0) * (x - 1) / 16
     if t > at and t < SEW0 + 0.4 then
-      local y = 7 - math.floor(step * 6 / 7 + 0.5)
-      g:led(x, util.clamp(y, 1, 7), (t > PIN0) and 12 or 7)
+      local y = rows - 1 - math.floor(step * (rows - 2) / 7 + 0.5)
+      g:led(kx, util.clamp(y, 1, rows - 1), (t > PIN0) and 12 or 7)
     end
-    if t > TAPE0 + (x - 1) * 0.02 then g:led(x, 8, (x % 4 == 1) and 6 or 3) end
+    if t > TAPE0 + (x - 1) * 0.02 then g:led(kx, rows, (kx % 4 == 1) and 6 or 3) end
     if t > SEW0 then
       local ph = math.floor((t - SEW0) * 12)
-      if (x + ph) % 4 < 2 then g:led(x, 4, 9) end
+      if (kx + ph) % 4 < 2 then g:led(kx, rows // 2, 9) end
     end
   end
 end
