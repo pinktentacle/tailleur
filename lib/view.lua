@@ -95,15 +95,26 @@ V.tape = tape
 
 function V.message(s)
   s = ascii(s)
-  local w = math.min(124, screen.text_extents(s) + 12)
+  local a, b = s, nil
+  if screen.text_extents(s) > 112 then
+    -- two lines, parted at the space nearest the middle
+    local at
+    for i in s:gmatch("() ") do
+      if not at or math.abs(i - #s / 2) < math.abs(at - #s / 2) then at = i end
+    end
+    if at then a, b = s:sub(1, at - 1), s:sub(at + 1) end
+  end
+  local w = math.min(124, math.max(screen.text_extents(a), b and screen.text_extents(b) or 0) + 12)
+  local h = b and 24 or 15
   local x = math.floor(64 - w / 2)
   screen.level(0)
-  screen.rect(x, 23, w, 15)
+  screen.rect(x, 23, w, h)
   screen.fill()
   screen.level(8)
-  screen.rect(x + 0.5, 23.5, w - 1, 14)
+  screen.rect(x + 0.5, 23.5, w - 1, h - 1)
   screen.stroke()
-  text(64, 33, s, 15, "c")
+  text(64, 33, a, 15, "c")
+  if b then text(64, 42, b, 15, "c") end
 end
 
 -- ------------------------------------------------------------------------
@@ -248,7 +259,12 @@ end
 
 local function rec_record(r, now)
   text(1, 7, string.format("bar %d/%d", r.bar, r.bars), 12)
-  if r.tune then text(104, 7, r.tune, 4, "r") end
+  if r.tune then
+    -- a long name loses its last words
+    local s = ascii(r.tune)
+    while screen.text_extents(s) > 60 and s:find(" ") do s = s:match("^(.*)%s%S+$") end
+    text(112, 7, s, 4, "r")
+  end
   -- the red light
   if math.floor(now * 3) % 3 ~= 0 then
     screen.level(15)
@@ -326,7 +342,7 @@ end
 
 local function card(c)
   -- a tailor's ticket on a string
-  local x, y, w, h = 18, 11, 92, 44
+  local x, y, w, h = 7, 11, 114, 44
   screen.level(0)
   screen.rect(x - 2, y - 2, w + 4, h + 4)
   screen.fill()
@@ -659,7 +675,9 @@ end
 function V.dress(D, now)
   dress_form(D, now)
   local x0 = 58
-  text(x0, 7, D.name, 13)
+  local name = D.name
+  if x0 + screen.text_extents(name) > 114 then name = name:gsub("orchestra", "orch.") end
+  text(x0, 7, name, 13)
   text(x0, 16, D.level_name, 6)
   -- the ensemble's four steps
   for k = 1, 4 do
@@ -705,7 +723,7 @@ function V.dress(D, now)
     screen.rect(x0, 55, x - x0, 1)
     screen.rect(math.min(127, x), 53, 1, 4)
     screen.fill()
-    if D.intro then text(127, 52, "intro", 6, "r") end
+    if D.intro then text(127, 36, "intro", 6, "r") end
   else
     text(x0, 62, "K3: play", 10 + 5 * math.abs(math.sin(now * 2.2)))
   end
