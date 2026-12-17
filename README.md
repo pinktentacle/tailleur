@@ -1,5 +1,7 @@
 # tailleur
 
+![the opening: a hummed tune is measured, pinned, and the title stitched](screenshots/opening.png)
+
 The tailor takes your tune's measurements and makes it a suit. Hum, sing,
 whistle or play four or eight bars after a bar of clicks: tailleur writes
 them down as notes (keeping your swing, forgiving your tuning), finds the
@@ -8,17 +10,6 @@ four-part chorale, a waltz, a ballad, a small orchestra. From a lone
 guitar to the whole orchestra, one turn of E3. No microphone at hand? The
 demo singer hums the tunes everyone knows (frère Jacques, the Ode to Joy,
 Silent Night...), a little out of tune, as we all do.
-
-![the opening: a hummed tune is measured, pinned, and the title stitched](screenshots/opening.png)
-![the take: the source, the tempo, the bars; K3 starts it](screenshots/take.png)
-![a bar of clicks: the metronome swings, the count goes down](screenshots/count-in.png)
-![the voice drawn as it sings, over the tape measure](screenshots/recording.png)
-![the tailor measures: a chalk mark on the tape where each note starts, a pin in each note](screenshots/measuring.png)
-![the measurements: the key, the tempo, the swing, how far off the voice was](screenshots/measurements.png)
-![the notes under their chords, playing](screenshots/notes.png)
-![the suit: bossa nova by a band, the chord and who plays](screenshots/suit-bossa.png)
-![the small orchestra: sleeves, buttons, tails, a bow tie, the edges stitched](screenshots/suit-orchestra.png)
-![a ballad on a solo piano: the jacket still basted on the chalk](screenshots/suit-ballad-solo.png)
 
 ## Install
 
@@ -47,17 +38,73 @@ MIDI keyboard, the demo singer. With your voice, the page is a tuner
 while you wait. When the take is over the tailor measures it, the notes
 page opens with the measurements on a ticket, and the suit plays.
 
+On the take page, the tempo, the meter and the number of bars are at the top.
+In the middle is the source (here the demo singer and the tune it will sing),
+and the tape measure at the bottom has a mark for each bar.
+
+![the take: the source, the tempo, the bars; K3 starts it](screenshots/take.png)
+
+Press K3 and a bar of clicks comes first. The metronome swings once a beat,
+the big figure is the beat being counted, and the dashes are the beats of
+the bar.
+
+![a bar of clicks: the metronome swings, the count goes down](screenshots/count-in.png)
+
+Then you sing. Your voice is drawn as you go, higher on the screen for a higher
+note, over the tape measure. At the top left are the bar you are in, and a
+light that blinks while it records. The thin line is where the take is now.
+
+![the voice drawn as it sings, over the tape measure](screenshots/recording.png)
+
+Then the tailor measures it: a chalk mark on the tape where each note starts,
+and a pin in each note.
+
+![the tailor measures: a chalk mark on the tape where each note starts, a pin in each note](screenshots/measuring.png)
+
 **The notes** — the tune as notes, a pin in each, under its chords. E2
 moves along the chords, E3 tries another (the likeliest first; you hear
 it) and pins it. K3 refits the other chords around the ones you pinned,
 K1 + K3 forgets your pins. K1 + E2 picks a note, K1 + E3 moves it a step
 of the scale. Hold K1 alone: the measurements.
 
+On the notes page, each pale bar is a note, higher on the screen when it is
+higher, with a pin in it. The dotted lines are the bar lines, and the solid
+line is where it plays, the note playing being the white one. The chords are
+along the top: the one you chose with E2 is the lit box, a dash means the
+chord goes on, and a small square marks a chord you pinned.
+
+![the notes under their chords, playing](screenshots/notes.png)
+
+The measurements are on the ticket that shows when the take is over, or when
+you hold K1. It gives the key, the tempo, the meter and the swing, how many
+notes were heard, and how far off the voice was, in cents (*sung +30 cents*).
+
+![the measurements: the key, the tempo, the swing, how far off the voice was](screenshots/measurements.png)
+
 **The suit** — E2 the style, E3 the ensemble: *solo* (the style's own
 instrument plays the tune and the chords), *duo* (the tune on its own
 instrument), *band* (a bass, drums or brushes, strings), *orchestra*
 (strings, a countermelody, timpani). K3 play / stop, K1 + E2 the
 instrument of the tune, K1 + E3 tempo, K1 + K3 keep the song.
+
+On the suit page, the dress form wears the jacket the tailor makes, and the
+bigger the ensemble, the more of it is made. The style's name is at the top
+left, then the ensemble, with four squares to show how far it goes. The big
+letter is the chord that plays. Under it are the players, each lit when it
+sounds. The line at the bottom is how far through the tune it has played. The
+style adds a touch: a hat for the bossa nova.
+
+![the suit: bossa nova by a band, the chord and who plays](screenshots/suit-bossa.png)
+
+With the small orchestra the jacket is finished, with buttons, tails and a bow
+tie, and its edges are stitched.
+
+![the small orchestra: sleeves, buttons, tails, a bow tie, the edges stitched](screenshots/suit-orchestra.png)
+
+With a solo, the jacket is only chalk and white basting stitches, as here for
+a ballad on a solo piano.
+
+![a ballad on a solo piano: the jacket still basted on the chalk](screenshots/suit-ballad-solo.png)
 
 | style | solo | band and orchestra |
 |---|---|---|
